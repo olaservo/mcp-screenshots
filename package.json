@@ -1,0 +1,35 @@
+{
+  "name": "mcp-screenshots",
+  "version": "1.0.0",
+  "description": "Cross-platform MCP server for capturing screenshots",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "mcp-screenshots": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "inspector": "npx @modelcontextprotocol/inspector node dist/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "screenshot",
+    "model-context-protocol"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.3",
+    "sharp": "^0.33.5",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}

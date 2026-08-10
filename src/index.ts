@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { z } from "zod";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { getCaptureService, getPlatform, isWindows } from "./capture/index.js";
 import { fileToBase64, getMimeType } from "./utils/base64.js";
@@ -26,12 +26,14 @@ const server = new McpServer(
 
 // Tool: listScreens
 // Lists all available screens/monitors
-server.tool(
+server.registerTool(
   "listScreens",
   {
-    // No parameters needed
+    inputSchema: z.object({
+      // No parameters needed
+    }),
   },
-  async () => {
+  async (): Promise<CallToolResult> => {
     try {
       const capture = getCaptureService();
       const result = await capture.listScreens();
@@ -67,41 +69,49 @@ server.tool(
 
 // Tool: takeScreenshot
 // Captures a full screen screenshot
-server.tool(
+server.registerTool(
   "takeScreenshot",
   {
-    screenId: z
-      .number()
-      .int()
-      .min(0)
-      .optional()
-      .describe(
-        "Screen ID to capture (0-based). Omit to capture the primary screen."
-      ),
-    allScreens: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe("Capture all screens combined into one image."),
-    includeImage: z
-      .boolean()
-      .optional()
-      .default(true)
-      .describe("Include base64 image data in response."),
-    scale: z
-      .number()
-      .min(0.1)
-      .max(1.0)
-      .optional()
-      .default(0.75)
-      .describe("Scale factor for output image (0.1-1.0)."),
-    format: z
-      .enum(["png", "jpeg"])
-      .optional()
-      .default("png")
-      .describe("Output image format."),
+    inputSchema: z.object({
+      screenId: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "Screen ID to capture (0-based). Omit to capture the primary screen."
+        ),
+      allScreens: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe("Capture all screens combined into one image."),
+      includeImage: z
+        .boolean()
+        .optional()
+        .default(true)
+        .describe("Include base64 image data in response."),
+      scale: z
+        .number()
+        .min(0.1)
+        .max(1.0)
+        .optional()
+        .default(0.75)
+        .describe("Scale factor for output image (0.1-1.0)."),
+      format: z
+        .enum(["png", "jpeg"])
+        .optional()
+        .default("png")
+        .describe("Output image format."),
+    }),
   },
-  async ({ screenId, allScreens, includeImage, scale, format }) => {
+  async ({
+    screenId,
+    allScreens,
+    includeImage,
+    scale,
+    format,
+  }): Promise<CallToolResult> => {
     try {
       await ensureScreenshotsDir();
       const capture = getCaptureService();
@@ -127,10 +137,7 @@ server.tool(
         };
       }
 
-      const content: Array<
-        | { type: "text"; text: string }
-        | { type: "image"; data: string; mimeType: string }
-      > = [
+      const content: CallToolResult["content"] = [
         {
           type: "text",
           text: JSON.stringify(
@@ -175,40 +182,48 @@ server.tool(
 
 // Tool: takeRegionScreenshot (Windows only)
 // Captures an interactive region selection screenshot
-server.tool(
+server.registerTool(
   "takeRegionScreenshot",
   {
-    prompt: z
-      .string()
-      .optional()
-      .default("Drag to select an area. Press Esc to cancel.")
-      .describe("Hint text shown to user during selection."),
-    includeImage: z
-      .boolean()
-      .optional()
-      .default(true)
-      .describe("Include base64 image data in response."),
-    scale: z
-      .number()
-      .min(0.1)
-      .max(1.0)
-      .optional()
-      .default(1.0)
-      .describe("Scale factor for output image (0.1-1.0)."),
-    format: z
-      .enum(["png", "jpeg"])
-      .optional()
-      .default("png")
-      .describe("Output image format."),
-    timeoutMs: z
-      .number()
-      .int()
-      .min(0)
-      .optional()
-      .default(120000)
-      .describe("Timeout in milliseconds (0 for no timeout)."),
+    inputSchema: z.object({
+      prompt: z
+        .string()
+        .optional()
+        .default("Drag to select an area. Press Esc to cancel.")
+        .describe("Hint text shown to user during selection."),
+      includeImage: z
+        .boolean()
+        .optional()
+        .default(true)
+        .describe("Include base64 image data in response."),
+      scale: z
+        .number()
+        .min(0.1)
+        .max(1.0)
+        .optional()
+        .default(1.0)
+        .describe("Scale factor for output image (0.1-1.0)."),
+      format: z
+        .enum(["png", "jpeg"])
+        .optional()
+        .default("png")
+        .describe("Output image format."),
+      timeoutMs: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .default(120000)
+        .describe("Timeout in milliseconds (0 for no timeout)."),
+    }),
   },
-  async ({ prompt, includeImage, scale, format, timeoutMs }) => {
+  async ({
+    prompt,
+    includeImage,
+    scale,
+    format,
+    timeoutMs,
+  }): Promise<CallToolResult> => {
     try {
       const capture = getCaptureService();
 
@@ -246,10 +261,7 @@ server.tool(
         };
       }
 
-      const content: Array<
-        | { type: "text"; text: string }
-        | { type: "image"; data: string; mimeType: string }
-      > = [
+      const content: CallToolResult["content"] = [
         {
           type: "text",
           text: JSON.stringify(
@@ -293,19 +305,21 @@ server.tool(
 
 // Tool: listScreenshots
 // Lists previously captured screenshots
-server.tool(
+server.registerTool(
   "listScreenshots",
   {
-    limit: z
-      .number()
-      .int()
-      .min(1)
-      .max(200)
-      .optional()
-      .default(50)
-      .describe("Maximum number of screenshots to return."),
+    inputSchema: z.object({
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(200)
+        .optional()
+        .default(50)
+        .describe("Maximum number of screenshots to return."),
+    }),
   },
-  async ({ limit }) => {
+  async ({ limit }): Promise<CallToolResult> => {
     try {
       const screenshots = await listScreenshotFiles(limit);
 
